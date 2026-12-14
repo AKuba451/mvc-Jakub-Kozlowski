@@ -13,3 +13,16 @@ Aplikacja która będzie rozwijana w moim projekcie to Ranking Gier Komputerowyc
 - docs - dokumentacja projektu
 
 ## Uruchomienie części I
+## Uruchomienie aplikacji
+
+1. **Wymagania:** JDK 21, Maven 3.9+, Apache Tomcat 10.1
+2. Przejdź do katalogu projektu:
+   ```bash
+   cd czesc1-servlet-jsp/RankingGry
+   ```
+3. Zbuduj aplikację:
+   ```bash
+   mvn clean package
+   ```
+4. Skopiuj plik `target/RankingGry.war` do katalogu `[tomcat]/webapps` i uruchom serwer Tomcat.
+5. Otwórz w przeglądarce: `http://localhost:8080/RankingGry/games`
