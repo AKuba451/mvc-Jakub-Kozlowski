@@ -1,23 +1,22 @@
 package pl.merito.rankinggry.controller.controller;
 
-import jakarta.servlet.Servlet;
 import jakarta.servlet.ServletContext;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import pl.merito.rankinggry.controller.model.Game;
 import pl.merito.rankinggry.controller.model.GameValidator;
 import pl.merito.rankinggry.controller.model.Producer;
-import pl.merito.rankinggry.controller.model.Game;
-import pl.merito.rankinggry.controller.repository.ProducerRepository;
 import pl.merito.rankinggry.controller.repository.GameRepository;
+import pl.merito.rankinggry.controller.repository.ProducerRepository;
 
 import java.io.IOException;
 import java.util.Map;
 import java.util.Optional;
 
-@WebServlet(urlPatterns = {"/games", "/games/details", "/games/add"})
+@WebServlet(urlPatterns = {"/games", "/games/details", "/games/add", "/games/edit", "/games/delete"})
 public class GameController extends HttpServlet {
 
     private GameRepository games;
@@ -37,59 +36,84 @@ public class GameController extends HttpServlet {
 
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp)
-        throws ServletException, IOException {
+            throws ServletException, IOException {
         switch (req.getServletPath()) {
             case "/games" -> list(req, resp);
             case "/games/details" -> details(req, resp);
-            case "/games/add" -> showForm(req, resp);
+            case "/games/add" -> showForm(req, resp, null);
+            case "/games/edit" -> editForm(req, resp);
             default -> resp.sendError(HttpServletResponse.SC_NOT_FOUND);
         }
     }
 
     @Override
     protected void doPost(HttpServletRequest req, HttpServletResponse resp)
-        throws ServletException, IOException {
+            throws ServletException, IOException {
         req.setCharacterEncoding("UTF-8");
-        if ("/games/add".equals(req.getServletPath())) {
-            add(req, resp);
-        } else {
-            resp.sendError(HttpServletResponse.SC_METHOD_NOT_ALLOWED);
+        switch (req.getServletPath()) {
+            case "/games/add", "/games/edit" -> save(req, resp);
+            case "/games/delete" -> delete(req, resp);
+            default -> resp.sendError(HttpServletResponse.SC_METHOD_NOT_ALLOWED);
         }
     }
 
-    private void list (HttpServletRequest req, HttpServletResponse resp)
-        throws ServletException, IOException {
-        req.setAttribute("games", games.findAll());
+    private void list(HttpServletRequest req, HttpServletResponse resp)
+            throws ServletException, IOException {
+        String q = req.getParameter("q");
+        req.setAttribute("games", (q == null || q.isBlank()) ? games.findAll() : games.search(q.trim()));
         forward("games/list", req, resp);
     }
 
-    private void details(HttpServletRequest req, HttpServletResponse resp)
-        throws ServletException, IOException {
+    private void editForm(HttpServletRequest req, HttpServletResponse resp)
+            throws ServletException, IOException {
         Optional<Game> game = parseId(req.getParameter("id")).flatMap(games::findById);
         if (game.isEmpty()) {
-            resp.sendError(HttpServletResponse.SC_NOT_FOUND, "Nie znaleziono gry. ");
+            resp.sendError(HttpServletResponse.SC_NOT_FOUND, "Nie znaleziono gry");
+            return;
+        }
+        showForm(req, resp, game.get());
+    }
+
+    private void details(HttpServletRequest req, HttpServletResponse resp)
+            throws ServletException, IOException {
+        Optional<Game> game = parseId(req.getParameter("id")).flatMap(games::findById);
+        if (game.isEmpty()) {
+            resp.sendError(HttpServletResponse.SC_NOT_FOUND, "Nie znaleziono gry.");
             return;
         }
         req.setAttribute("game", game.get());
         forward("games/details", req, resp);
     }
 
-    private void showForm(HttpServletRequest req, HttpServletResponse resp)
-        throws ServletException, IOException {
+    private void showForm(HttpServletRequest req, HttpServletResponse resp, Game game)
+            throws ServletException, IOException {
+        req.setAttribute("game", game);
         req.setAttribute("producers", producers.findAll());
         forward("games/form", req, resp);
     }
 
-    private void add(HttpServletRequest req, HttpServletResponse resp)
-        throws ServletException, IOException {
-        Map<String, String> errors = GameValidator.validate(req.getParameter("title"), req.getParameter("producerId"), req.getParameter("year"));
+    private void save(HttpServletRequest req, HttpServletResponse resp)
+            throws ServletException, IOException {
+        Optional<Long> id = parseId(req.getParameter("id"));
+        Map<String, String> errors = GameValidator.validate(
+                req.getParameter("title"), req.getParameter("producerId"), req.getParameter("year"));
         if (!errors.isEmpty()) {
             req.setAttribute("errors", errors);
-            showForm(req, resp);
+            showForm(req, resp, id.flatMap(games::findById).orElse(null));
             return;
         }
+        Game game = id.flatMap(games::findById).orElseGet(Game::new);
+        game.setTitle(req.getParameter("title").trim());
         Producer producer = producers.findById(Long.valueOf(req.getParameter("producerId"))).orElseThrow();
-        games.save(new Game(req.getParameter("title").trim(), producer, Integer.parseInt(req.getParameter("year"))));
+        game.setProducer(producer);
+        game.setYear(Integer.parseInt(req.getParameter("year")));
+        game.setOut(req.getParameter("out") != null);
+        games.save(game);
+        resp.sendRedirect(req.getContextPath() + "/games");
+    }
+
+    private void delete(HttpServletRequest req, HttpServletResponse resp) throws IOException {
+        parseId(req.getParameter("id")).ifPresent(games::deleteById);
         resp.sendRedirect(req.getContextPath() + "/games");
     }
 
@@ -102,8 +126,8 @@ public class GameController extends HttpServlet {
     }
 
     private void forward(String view, HttpServletRequest req, HttpServletResponse resp)
-        throws ServletException, IOException {
+            throws ServletException, IOException {
         resp.setContentType("text/html;charset=UTF-8");
-        req.getRequestDispatcher("/WEB-INF/views/" + view +".jsp").forward(req, resp);
+        req.getRequestDispatcher("/WEB-INF/views/" + view + ".jsp").forward(req, resp);
     }
 }

@@ -30,6 +30,11 @@ public class GameRepository {
         return game;
     }
 
+    public List<Game> search(String query) {
+        String q = query.toLowerCase();
+        return findAll().stream().filter(b -> b.getTitle().toLowerCase().contains(q) || b.getProducer().getName().toLowerCase().contains(q)).toList();
+    }
+
     public void deleteById(Long id)
     {
         games.remove(id);

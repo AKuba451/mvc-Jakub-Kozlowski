@@ -36,7 +36,7 @@ public class Game {
         return producer;
     }
 
-    public void setAuthor(Producer producer) {
+    public void setProducer(Producer producer) {
         this.producer = producer;
     }
 
